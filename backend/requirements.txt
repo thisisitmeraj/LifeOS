@@ -1,0 +1,8 @@
+# LifeOS backend dependencies (M0 only).
+# Unpinned for now. After the wheels-only install and tests pass,
+# this file is replaced with exact pinned versions (see docs/DECISIONS.md D-004).
+fastapi
+uvicorn
+pytest
+httpx
+ruff

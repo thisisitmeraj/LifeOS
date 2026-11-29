@@ -1,0 +1,9 @@
+# Ruff configuration for the LifeOS backend (see docs/DECISIONS.md D-013).
+# .venv is excluded by Ruff by default.
+
+target-version = "py313"
+line-length = 100
+
+[lint]
+# E/F = core errors, I = import order, UP = modern Python syntax, B = common bugs
+select = ["E", "F", "I", "UP", "B"]
