@@ -1,0 +1,120 @@
+type RouteContext = {
+    params: Promise<{ path: string[] }>;
+};
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+async function proxyRequest(
+    request: Request,
+    context: RouteContext,
+): Promise<Response> {
+    const token = process.env.LIFEOS_LOCAL_API_TOKEN;
+
+    if (!token) {
+        return Response.json(
+            { detail: "Local API authentication is unavailable." },
+            { status: 503 },
+        );
+    }
+
+    const port = process.env.LIFEOS_BACKEND_PORT ?? "8000";
+
+    if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+        return Response.json(
+            { detail: "Backend configuration is invalid." },
+            { status: 503 },
+        );
+    }
+
+    const { path } = await context.params;
+
+    if (!path || path.length === 0) {
+        return Response.json(
+            { detail: "Backend path is required." },
+            { status: 400 },
+        );
+    }
+
+    const pathname = path.map(encodeURIComponent).join("/");
+    const search = new URL(request.url).search;
+    const upstreamUrl = `http://127.0.0.1:${port}/${pathname}${search}`;
+
+    const headers = new Headers();
+    headers.set("X-LifeOS-Token", token);
+
+    const contentType = request.headers.get("content-type");
+    const accept = request.headers.get("accept");
+
+    if (contentType) headers.set("content-type", contentType);
+    if (accept) headers.set("accept", accept);
+
+    try {
+        const body =
+            request.method === "GET" || request.method === "HEAD"
+                ? undefined
+                : await request.arrayBuffer();
+
+        const upstream = await fetch(upstreamUrl, {
+            method: request.method,
+            headers,
+            body,
+            cache: "no-store",
+            redirect: "manual",
+        });
+
+        const responseHeaders = new Headers();
+        const upstreamContentType = upstream.headers.get("content-type");
+        const contentDisposition = upstream.headers.get("content-disposition");
+
+        if (upstreamContentType) {
+            responseHeaders.set("content-type", upstreamContentType);
+        }
+
+        if (contentDisposition) {
+            responseHeaders.set("content-disposition", contentDisposition);
+        }
+
+        responseHeaders.set("cache-control", "no-store");
+
+        const responseBody =
+            request.method === "HEAD" ||
+            [204, 205, 304].includes(upstream.status)
+                ? null
+                : await upstream.arrayBuffer();
+
+        return new Response(responseBody, {
+            status: upstream.status,
+            headers: responseHeaders,
+        });
+    } catch {
+        return Response.json(
+            { detail: "The local backend could not be reached." },
+            { status: 502 },
+        );
+    }
+}
+
+export async function GET(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}
+
+export async function HEAD(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}
+
+export async function POST(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}
+
+export async function PUT(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}
+
+export async function PATCH(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}
+
+export async function DELETE(request: Request, context: RouteContext) {
+    return proxyRequest(request, context);
+}

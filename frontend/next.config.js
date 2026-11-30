@@ -1,20 +1,10 @@
-const path = require("path");
-
-const backendPort = process.env.LIFEOS_BACKEND_PORT || "8000";
+﻿const path = require("path");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Stop Turbopack from walking up to C:\Users\LENOVO (a package-lock.json lives there).
+  // Keep Turbopack inside the frontend project.
   turbopack: {
     root: path.join(__dirname),
-  },
-  async rewrites() {
-    return [
-      {
-        source: "/backend/:path*",
-        destination: `http://127.0.0.1:${backendPort}/:path*`,
-      },
-    ];
   },
 };
 

@@ -2,7 +2,7 @@
 
 > **Canonical location of this document: `docs/PROJECT_CONTEXT.md`.** There must be no copy at the repository root or anywhere else.
 
-> **Status:** Planning document (revision 2). **No application code has been written. No feature is implemented.** Every milestone in Section 16 is `NOT STARTED`.
+> **Status:** Project specification revision 2; implementation underway. M1 (Database & audit core) is implemented and verified. See Section 16 for confirmed milestone progress.
 
 > **Audience:** The owner (a beginner developer) and any AI coding assistant (e.g., Cursor) working on this repository.
 
@@ -1258,9 +1258,9 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 | M0 | Project foundation (incl. environment/dependency verification) | MVP | NOT STARTED | |
 
-| M1 | Database & audit core `audit_log`, `setting` only) | MVP | NOT STARTED | |
+| M1 | Database & audit core (`audit_log`, `setting` only) | MVP | DONE | Migration, rollback, integrity, 6 tests, Ruff and SQLite pragmas verified. |
 
-| M2 | Security baseline (keyring, token) | MVP | NOT STARTED | |
+| M2 | Security baseline (keyring, token) | MVP | IN PROGRESS | Keyring, token hand-off, localhost security and frontend proxy implemented and runtime-tested. |
 
 | M3 | Profile & availability | MVP | NOT STARTED | |
 
@@ -1306,9 +1306,9 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 | Exact Next.js version (current stable compatible with Node 22.13.0) | M0 | OPEN |
 
-| ID type (recommendation: integer autoincrement) | M1 | OPEN |
+| ID type | M1 | DECIDED: integer autoincrement |
 
-| Token hand-off method (environment variable via `start.ps1`) confirmed workable | M2 | OPEN |
+| Token hand-off method (environment variable via `start.ps1`) | M2 | RESOLVED: tested successfully |
 
 | Whether to use an external AI provider at all, and which one (and its current free tier/terms) | M5 | OPEN (optional) |
 
@@ -1335,3 +1335,5 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 | (initial) | Planning document created. No code written. | Architect |
 
 | (revision 2) | Moved to `docs/PROJECT_CONTEXT.md`; Python 3.13.5 compatibility review; removed Ollama/local LLM from initial scope; keyring-only secrets; incremental database; staged OCR and watched folder. No code written. | Architect |
+
+| 2026-11-30 | M1 database and audit core implemented and verified; progress tracker updated with owner approval. | Owner + ChatGPT |

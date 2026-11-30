@@ -1,17 +1,6 @@
-# LifeOS start script (M0)
-#
-# Run from the project root (the LifeOS folder):
-#   powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
-#   powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Production
-#
-# Opens two PowerShell windows (backend and frontend). Close them to stop LifeOS.
-# M0: no token and no keyring needed. Secure token hand-off arrives in M2.
-#
-# -Production builds the frontend FIRST, in this window. If the build fails,
-# the script stops and nothing is started.
-#
-# SAFETY: both servers are bound to 127.0.0.1 (this laptop only).
-# The host is hard-coded on purpose. Never change it to 0.0.0.0.
+# LifeOS start script (M2)
+# Starts the backend and frontend with a local API token from Windows Credential Manager.
+# Both servers bind to 127.0.0.1 only.
 
 param(
     [switch]$Production
@@ -25,72 +14,148 @@ $Frontend   = Join-Path $Root "frontend"
 $VenvPython = Join-Path $Backend ".venv\Scripts\python.exe"
 $LocalHost  = "127.0.0.1"
 
-# Reads simple KEY=VALUE lines from .env (non-secret settings only)
 function Read-DotEnv([string]$Path) {
     $values = @{}
+
     if (Test-Path $Path) {
         foreach ($line in Get-Content $Path) {
             $text = $line.Trim()
-            if ($text -eq "" -or $text.StartsWith("#")) { continue }
+
+            if ($text -eq "" -or $text.StartsWith("#")) {
+                continue
+            }
+
             $index = $text.IndexOf("=")
-            if ($index -lt 1) { continue }
-            $values[$text.Substring(0, $index).Trim()] = $text.Substring($index + 1).Trim()
+
+            if ($index -lt 1) {
+                continue
+            }
+
+            $key = $text.Substring(0, $index).Trim()
+            $value = $text.Substring($index + 1).Trim()
+            $values[$key] = $value
         }
     }
+
     return $values
 }
 
-$settings     = Read-DotEnv (Join-Path $Root ".env")
-$BackendPort  = 8000
-$FrontendPort = 3000
-if ($settings.ContainsKey("LIFEOS_BACKEND_PORT"))  { $BackendPort  = [int]$settings["LIFEOS_BACKEND_PORT"] }
-if ($settings.ContainsKey("LIFEOS_FRONTEND_PORT")) { $FrontendPort = [int]$settings["LIFEOS_FRONTEND_PORT"] }
+$settings = Read-DotEnv (Join-Path $Root ".env")
 
-# Pre-flight checks
+$BackendPort = 8000
+$FrontendPort = 3000
+
+if ($settings.ContainsKey("LIFEOS_BACKEND_PORT")) {
+    $BackendPort = [int]$settings["LIFEOS_BACKEND_PORT"]
+}
+
+if ($settings.ContainsKey("LIFEOS_FRONTEND_PORT")) {
+    $FrontendPort = [int]$settings["LIFEOS_FRONTEND_PORT"]
+}
+
 if (-not (Test-Path $VenvPython)) {
     throw "Backend virtual environment not found. Run scripts\setup.ps1 first."
 }
+
 if (-not (Test-Path (Join-Path $Frontend "node_modules"))) {
     throw "Frontend dependencies not found. Run scripts\setup.ps1 first."
 }
 
-# Next.js reads this when it builds or starts (used by the /backend rewrite).
-# It is set for this script only; the windows started below inherit it.
-$env:LIFEOS_BACKEND_PORT = "$BackendPort"
+if ($BackendPort -lt 1 -or $BackendPort -gt 65535) {
+    throw "Invalid backend port."
+}
+
+if ($FrontendPort -lt 1 -or $FrontendPort -gt 65535) {
+    throw "Invalid frontend port."
+}
 
 Write-Host "== Starting LifeOS ==" -ForegroundColor Cyan
 
-# Production mode: build first. Stop completely if the build fails.
+# Production build must succeed before starting either server.
 if ($Production) {
-    Write-Host "Building the frontend (this can take a minute) ..."
+    Write-Host "Building the frontend..."
+
     Push-Location $Frontend
+
     try {
         & npm.cmd run build
         $buildExitCode = $LASTEXITCODE
-    } finally {
+    }
+    finally {
         Pop-Location
     }
+
     if ($buildExitCode -ne 0) {
-        Write-Host ""
-        Write-Host "FRONTEND BUILD FAILED (exit code $buildExitCode)." -ForegroundColor Red
-        Write-Host "Nothing was started. Read the error above, fix it, and run this script again." -ForegroundColor Red
-        Write-Host "To use development mode instead, run the script without -Production."
-        exit 1
+        throw "Frontend build failed. Nothing was started."
     }
-    Write-Host "Build succeeded." -ForegroundColor Green
+
+    Write-Host "Production build succeeded." -ForegroundColor Green
 }
 
-# Backend window
-$backendCommand = "Set-Location '$Backend'; & '$VenvPython' -m uvicorn app.main:app --host $LocalHost --port $BackendPort"
-Start-Process powershell.exe -ArgumentList "-NoExit -ExecutionPolicy Bypass -Command `"$backendCommand`""
+# Remove any inherited token. Only the credential manager may provide it.
+Remove-Item Env:LIFEOS_LOCAL_API_TOKEN -ErrorAction SilentlyContinue
 
-# Frontend window
-if ($Production) {
-    $frontendCommand = "Set-Location '$Frontend'; npm.cmd run start -- -p $FrontendPort"
-} else {
-    $frontendCommand = "Set-Location '$Frontend'; npm.cmd run dev -- -p $FrontendPort"
+$LocalApiToken = $null
+
+try {
+    # Retrieve the token through the existing Python secrets module.
+    # Standard output is captured in memory and is never printed.
+    Push-Location $Backend
+
+    try {
+        $LocalApiToken = (
+            & $VenvPython -c "from app.secrets import get_or_create_local_api_token; print(get_or_create_local_api_token())"
+        ) -join ""
+
+        $tokenExitCode = $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+
+    if ($tokenExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($LocalApiToken)) {
+        throw "Could not retrieve the local API credential securely."
+    }
+
+    # Make the token available only to the server processes being launched.
+    $env:LIFEOS_LOCAL_API_TOKEN = $LocalApiToken
+    $env:LIFEOS_BACKEND_PORT = "$BackendPort"
+
+    # Backend window
+    $backendCommand = "Set-Location '$Backend'; & '$VenvPython' -m uvicorn app.main:app --host $LocalHost --port $BackendPort"
+
+    Start-Process powershell.exe -ArgumentList @(
+        "-NoExit",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        $backendCommand
+    )
+
+    # Frontend window
+    if ($Production) {
+        $frontendCommand = "Set-Location '$Frontend'; npm.cmd run start -- -p $FrontendPort"
+    }
+    else {
+        $frontendCommand = "Set-Location '$Frontend'; npm.cmd run dev -- -p $FrontendPort"
+    }
+
+    Start-Process powershell.exe -ArgumentList @(
+        "-NoExit",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        $frontendCommand
+    )
 }
-Start-Process powershell.exe -ArgumentList "-NoExit -ExecutionPolicy Bypass -Command `"$frontendCommand`""
+finally {
+    # Clear the parent process environment and variable.
+    Remove-Item Env:LIFEOS_LOCAL_API_TOKEN -ErrorAction SilentlyContinue
+    Remove-Item Env:LIFEOS_BACKEND_PORT -ErrorAction SilentlyContinue
+
+    $LocalApiToken = $null
+    Remove-Variable LocalApiToken -ErrorAction SilentlyContinue
+}
 
 Write-Host ""
 Write-Host "Backend health : http://${LocalHost}:$BackendPort/health"

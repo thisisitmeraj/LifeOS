@@ -72,3 +72,46 @@ Rule: never record something as "verified" until it has actually been run.
 - Scope is unchanged: these are development tools only. No runtime behaviour changes.
 
 **D-014: Production start gate.** `start.ps1 -Production` runs `npm run build` in the calling terminal before opening any window. A failed build prints a clear error and exits with code 1, and neither server is started.
+
+
+## M1 verification log
+
+| Check | Result |
+|---|---|
+| SQLAlchemy and Alembic installed using binary wheels | PASS |
+| `audit_log` and `setting` models and tables | PASS |
+| Audit service write and rollback tests | PASS |
+| Settings persistence and duplicate-key rejection tests | PASS |
+| Alembic upgrade on real database | PASS |
+| Migration downgrade and re-upgrade on disposable copy | PASS |
+| Disposable database integrity check | `ok` |
+| Application SQLite foreign keys | `1` (enabled) |
+| Application SQLite journal mode | `wal` |
+| Application SQLite busy timeout | `5000` ms |
+| Backup script and backup integrity check | PASS |
+| Pytest | 6 passed, 1 non-blocking deprecation warning |
+| Ruff check | PASS |
+| Ruff format check | PASS |
+
+**D-015: Database primary key type.** All database tables use integer
+autoincrement primary keys. This was selected during M1 and verified in
+the `audit_log` and `setting` schema.
+
+## M2 verification log (in progress)
+
+| Check | Result |
+|---|---|
+| Windows Credential Manager backend selection | PASS |
+| Local API credential retrieval | PASS |
+| Backend and frontend startup | PASS |
+| Parent-process API token cleanup | PASS |
+| Frontend-to-backend protected proxy | PASS |
+| Direct backend request without token | HTTP 401 (PASS) |
+| Request with unapproved Host header | HTTP 400 (PASS) |
+| Backend health through frontend proxy | PASS |
+| Backend automated tests | 18 passed |
+| Ruff check and formatting | PASS |
+| Frontend tests | 2 passed |
+| Frontend lint and production build | PASS |
+
+M2 remains IN PROGRESS pending final acceptance review.
