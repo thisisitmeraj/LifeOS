@@ -21,6 +21,17 @@ def test_health_requires_token():
     assert response.status_code == 401
 
 
+def test_wrong_token_is_rejected():
+    response = client.get(
+        "/health",
+        headers={
+            "Host": "127.0.0.1",
+            "X-LifeOS-Token": "wrong-token",
+        },
+    )
+    assert response.status_code == 401
+
+
 def test_health_accepts_valid_token():
     response = client.get(
         "/health",
@@ -33,15 +44,28 @@ def test_health_accepts_valid_token():
     assert response.json() == {"status": "ok"}
 
 
+def test_host_with_port_is_accepted():
+    for host in ("127.0.0.1:8000", "localhost:8000"):
+        response = client.get(
+            "/health",
+            headers={
+                "Host": host,
+                "X-LifeOS-Token": TEST_TOKEN,
+            },
+        )
+        assert response.status_code == 200
+
+
 def test_invalid_host_is_rejected():
-    response = client.get(
-        "/health",
-        headers={
-            "Host": "example.com",
-            "X-LifeOS-Token": TEST_TOKEN,
-        },
-    )
-    assert response.status_code == 400
+    for host in ("example.com", "", "127.0.0.1@example.com"):
+        response = client.get(
+            "/health",
+            headers={
+                "Host": host,
+                "X-LifeOS-Token": TEST_TOKEN,
+            },
+        )
+        assert response.status_code == 400
 
 
 def test_localhost_host_is_accepted():
@@ -69,16 +93,17 @@ def test_missing_server_token_fails_closed(monkeypatch):
 
 
 def test_allowed_origin_receives_cors_header():
-    response = client.get(
-        "/health",
-        headers={
-            "Host": "127.0.0.1",
-            "X-LifeOS-Token": TEST_TOKEN,
-            "Origin": "http://localhost:3000",
-        },
-    )
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == ("http://localhost:3000")
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+        response = client.get(
+            "/health",
+            headers={
+                "Host": "127.0.0.1",
+                "X-LifeOS-Token": TEST_TOKEN,
+                "Origin": origin,
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
 
 
 def test_disallowed_origin_does_not_receive_cors_permission():
