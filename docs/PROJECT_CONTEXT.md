@@ -2,7 +2,7 @@
 
 > **Canonical location of this document: `docs/PROJECT_CONTEXT.md`.** There must be no copy at the repository root or anywhere else.
 
-> **Status:** Project specification revision 2; implementation underway. M1 (Database & audit core) is implemented and verified. See Section 16 for confirmed milestone progress.
+> **Status:** Project specification revision 2. M0 and M1 are complete. M2 and M3 await owner acceptance. See Section 16 for milestone progress and `docs/DECISIONS.md` for verification results.
 
 > **Audience:** The owner (a beginner developer) and any AI coding assistant (e.g., Cursor) working on this repository.
 
@@ -1256,13 +1256,13 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 |---|---|---|---|---|
 
-| M0 | Project foundation (incl. environment/dependency verification) | MVP | NOT STARTED | |
+| M0 | Project foundation (incl. environment/dependency verification) | MVP | DONE | Owner confirmed completion on 2026-12-01. Verification details in DECISIONS.md. |
 
 | M1 | Database & audit core (`audit_log`, `setting` only) | MVP | DONE | Migration, rollback, integrity, 6 tests, Ruff and SQLite pragmas verified. |
 
 | M2 | Security baseline (keyring, token) | MVP | IN PROGRESS | Keyring, token hand-off, localhost security and frontend proxy implemented and runtime-tested. |
 
-| M3 | Profile & availability | MVP | NOT STARTED | |
+| M3 | Profile & availability | MVP | IN PROGRESS | Profile, areas, weekly rules, exceptions and free-time preview implemented. Owner acceptance pending. |
 
 | M4a | Intake & document understanding (core) | MVP | NOT STARTED | |
 
@@ -1302,9 +1302,9 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 |---|---|---|
 
-| Confirm Python 3.13.5 dependency set passes the wheels-only dry-run | M0 | OPEN |
+| Confirm Python 3.13.5 dependency set passes the wheels-only dry-run | M0 | RESOLVED: pinned requirements resolved using binary wheels on 2026-12-01. |
 
-| Exact Next.js version (current stable compatible with Node 22.13.0) | M0 | OPEN |
+| Exact Next.js version (current stable compatible with Node 22.13.0) | M0 | RESOLVED: installed Next.js 16.4.6 requires Node >=20.9.0. Production build passed on Node 22.13.0. |
 
 | ID type | M1 | DECIDED: integer autoincrement |
 

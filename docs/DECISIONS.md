@@ -9,20 +9,18 @@ Rule: never record something as "verified" until it has actually been run.
 
 | Tool | Reported by owner | Verified by command on the laptop |
 |---|---|---|
-| Windows | Windows (exact version/build not stated) | (fill in: output of `Get-CimInstance Win32_OperatingSystem \| Select-Object Caption, Version, BuildNumber`) |
-| Python | 3.13.5 | (fill in: `python --version`) |
-| Node.js | 22.13.0 | (fill in: `node --version`) |
-| npm | 11.6.2 | (fill in: `npm.cmd --version`) |
-| Git | 2.51.2 | (fill in: `git --version`) |
-| Next.js (installed) | — | (fill in from `frontend/package.json`) |
-| React (installed) | — | (fill in) |
-| Tailwind CSS (installed) | — | (fill in) |
-| Vitest (installed) | — | (fill in) |
-| ESLint / eslint-config-next (installed) | — | (fill in) |
-| FastAPI / Uvicorn / Pydantic (installed) | — | (fill in from `pip freeze`) |
-| Ruff (installed) | — | (fill in from `pip freeze`) |
+| Windows | Windows 10/11 | NT 10.0.26300.0 |
+| Python | 3.13.5 | 3.13.5 (project venv) |
+| Node.js | 22.13.0 | 22.13.0 |
+| npm | 11.6.2 | 11.6.2 |
+| Git | 2.51.2 | 2.51.2.windows.1 |
+| Next.js | — | 16.4.6 (requires Node >=20.9.0) |
+| React / Tailwind CSS / Vitest | — | 19.3.1 / 4.3.5 / 5.1.2 |
+| ESLint / eslint-config-next | — | 9.39.5 / 16.4.6 (flat config) |
+| FastAPI / Uvicorn / Pydantic | — | 0.165.0 / 0.55.0 / 2.14.4 |
+| Ruff | — | 0.17.6 |
 
-## M0 verification log
+## M0 verification log (historical checklist before owner acceptance)
 
 | Check | Result |
 |---|---|
@@ -67,7 +65,7 @@ Rule: never record something as "verified" until it has actually been run.
 **D-013: Linting.**
 - **Python: Ruff**, installed from `backend/requirements.txt` with wheels only. Ruff ships standalone binary wheels that do not depend on the Python minor version, so Python 3.13 compatibility is *expected*; it is confirmed only when the wheels-only dry-run passes. Configuration is `backend/ruff.toml` (target `py313`, line length 100, rule sets E, F, I, UP, B). Commands: `python -m ruff check .` and `python -m ruff format --check .`, run from `backend`.
 - **Frontend: ESLint 9 + `eslint-config-next`**, with `eslint-config-next` installed at the **same version as the installed `next`** so the rules match. The lint script is `eslint .` (not `next lint`, which newer Next.js versions no longer provide).
-- **`frontend/eslint.config.mjs` has two variants.** Use Variant A for Next.js 16 or newer. Use Variant B for Next.js 15 (needs `@eslint/eslintrc`). The correct variant depends on the installed Next.js version, which is not yet verified. Record which variant was used here: (fill in).
+- **ESLint configuration.** The installed Next.js 16 configuration uses ESLint flat config with the Core Web Vitals and TypeScript presets.
 - **Prettier is optional and not installed.** Adding it requires a new entry in this log.
 - Scope is unchanged: these are development tools only. No runtime behaviour changes.
 
@@ -115,3 +113,20 @@ the `audit_log` and `setting` schema.
 | Frontend lint and production build | PASS |
 
 M2 remains IN PROGRESS pending final acceptance review.
+
+## M3 checkpoint review (2026-12-01)
+
+M3 is implemented and awaits owner acceptance. The README includes a sample week for checking the UI. M4a is the next milestone after approval.
+
+| Check | Result |
+|---|---|
+| M0 dependency decisions | All pinned backend requirements resolved in a Python 3.13.5 wheels-only dry run with installed packages excluded. `pip check` passed. Next.js 16.4.6 built on Node 22.13.0. |
+| Backend | 48 pytest tests passed, including M0 health, M1 audit/settings, M2 security and M3 API, consistency and scheduling tests. Six dependency deprecation warnings. Ruff lint and format passed. |
+| Frontend | 20 Vitest tests passed. ESLint, standalone TypeScript and the production build passed. |
+| Disposable migration | M1 revision → M3 head → M1 revision → M3 head passed. Existing settings survived, SQLite integrity checks passed and Alembic found no schema drift. A forced failure rolled back the incomplete revision. |
+| Backup | A pre-upgrade snapshot included a committed WAL write and retained the old revision. Repeated startup at head skipped the backup. An invalid source produced no completed backup. |
+| Production integration | Built Next.js and FastAPI passed two tests on temporary loopback ports with a disposable database and synthetic token. Verified protected health, Host checks, profile and rule writes, calculated slots, exception removal/restoration and audit access. |
+
+Weekly rules use local wall-clock times with an exclusive end. A date marked extra available opens the full day except for fixed commitments. An unavailable date has no free windows. Opposing exceptions on overlapping dates require an explicit edit. Availability changes and their audit entries commit together. Area, rule and exception removals are recoverable.
+
+Windows Credential Manager was selected on this laptop. Automated credential handoff and leakage checks use synthetic values. The server-side proxy validates the local Host, checks origin on writes and supplies the token to the loopback backend. A process running as the same Windows user can potentially inspect server process environments. M2 owner acceptance remains pending.

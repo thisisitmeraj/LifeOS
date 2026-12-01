@@ -1,8 +1,28 @@
+from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditLog
+
+
+def list_audit_entries(
+    db: Session,
+    entity: str | None,
+    start: datetime | None,
+    end: datetime | None,
+    limit: int,
+    offset: int,
+) -> list[AuditLog]:
+    query = select(AuditLog)
+    if entity:
+        query = query.where(AuditLog.entity_type == entity)
+    if start:
+        query = query.where(AuditLog.timestamp >= start.astimezone(UTC).replace(tzinfo=None))
+    if end:
+        query = query.where(AuditLog.timestamp <= end.astimezone(UTC).replace(tzinfo=None))
+    return list(db.scalars(query.order_by(AuditLog.id.desc()).limit(limit).offset(offset)))
 
 
 def write_audit_entry(

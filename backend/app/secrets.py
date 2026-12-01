@@ -23,6 +23,15 @@ def _ensure_windows_credential_manager() -> None:
         raise SecretStorageError("The Windows Credential Manager backend is not active.")
 
 
+def credential_storage_available() -> bool:
+    """Check the storage provider without reading a credential."""
+    try:
+        _ensure_windows_credential_manager()
+    except SecretStorageError:
+        return False
+    return True
+
+
 def get_or_create_local_api_token() -> str:
     """Retrieve the local API token or securely create it once."""
     _ensure_windows_credential_manager()
@@ -36,7 +45,13 @@ def get_or_create_local_api_token() -> str:
         raise SecretStorageError("Could not access Windows Credential Manager.") from None
 
     if existing_token is not None:
-        if not isinstance(existing_token, str) or not existing_token:
+        if not (
+            isinstance(existing_token, str)
+            and existing_token.isascii()
+            and existing_token.isprintable()
+            and existing_token.strip() == existing_token
+            and existing_token
+        ):
             raise SecretStorageError("The stored local API credential is invalid.")
         return existing_token
 

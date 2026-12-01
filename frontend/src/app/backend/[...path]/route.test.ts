@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GET } from "./route";
+import { GET, POST } from "./route";
+
+function localRequest(search = "", init: RequestInit = {}) {
+  return new Request("http://127.0.0.1:3000/backend/health" + search, {
+    headers: { host: "127.0.0.1:3000" },
+    ...init,
+  });
+}
 
 describe("/backend/[...path] proxy route", () => {
   const originalToken = process.env.LIFEOS_LOCAL_API_TOKEN;
@@ -8,6 +15,7 @@ describe("/backend/[...path] proxy route", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (originalToken === undefined) {
       delete process.env.LIFEOS_LOCAL_API_TOKEN;
     } else {
@@ -20,10 +28,39 @@ describe("/backend/[...path] proxy route", () => {
     }
   });
 
+  it.each([
+    [{ host: "other.invalid:3000" }, 400],
+    [{ host: "localhost:3001" }, 400],
+    [{ host: "localhost:3000", origin: "http://other.invalid" }, 403],
+    [{ host: "localhost:3000", origin: "null" }, 403],
+    [{ host: "localhost:3000" }, 403],
+    [{ host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "cross-site" }, 403],
+  ] as [Record<string, string>, number][])("rejects untrusted writes before forwarding", async (headers, status) => {
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(localRequest("", { method: "POST", headers }), {
+      params: Promise.resolve({ path: ["health"] }),
+    });
+    expect(response.status).toBe(status);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("accepts same-origin writes on the configured frontend port", async () => {
+    vi.stubEnv("LIFEOS_FRONTEND_PORT", "3100");
+    vi.stubEnv("LIFEOS_LOCAL_API_TOKEN", "test-token");
+    const upstream = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(localRequest("", {
+      method: "POST", headers: { host: "localhost:3100", origin: "http://localhost:3100" },
+    }), { params: Promise.resolve({ path: ["health"] }) });
+    expect(response.status).toBe(204);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
   it("fails closed with 503 when local API token is missing", async () => {
     delete process.env.LIFEOS_LOCAL_API_TOKEN;
 
-    const response = await GET(new Request("http://127.0.0.1:3000/backend/health"), {
+    const response = await GET(localRequest(), {
       params: Promise.resolve({ path: ["health"] }),
     });
 
@@ -34,7 +71,7 @@ describe("/backend/[...path] proxy route", () => {
     process.env.LIFEOS_LOCAL_API_TOKEN = "secret-proxy-token";
     process.env.LIFEOS_BACKEND_PORT = "70000";
 
-    const response = await GET(new Request("http://127.0.0.1:3000/backend/health"), {
+    const response = await GET(localRequest(), {
       params: Promise.resolve({ path: ["health"] }),
     });
 
@@ -55,7 +92,7 @@ describe("/backend/[...path] proxy route", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await GET(
-      new Request("http://127.0.0.1:3000/backend/health?check=1"),
+      localRequest("?check=1"),
       {
         params: Promise.resolve({ path: ["health"] }),
       },
@@ -88,7 +125,7 @@ describe("/backend/[...path] proxy route", () => {
       }),
     );
 
-    const response = await GET(new Request("http://127.0.0.1:3000/backend/health"), {
+    const response = await GET(localRequest(), {
       params: Promise.resolve({ path: ["health"] }),
     });
 

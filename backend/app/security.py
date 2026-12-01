@@ -1,6 +1,5 @@
 import hmac
 import os
-from urllib.parse import urlsplit
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -14,14 +13,14 @@ ALLOWED_HOSTS = {"localhost", "127.0.0.1"}
 
 class LocalSecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        host_header = request.headers.get("host", "")
-
-        try:
-            hostname = urlsplit(f"//{host_header}").hostname
-        except ValueError:
-            hostname = None
-
-        if hostname not in ALLOWED_HOSTS:
+        hosts = request.headers.getlist("host")
+        hostname, separator, port = hosts[0].partition(":") if len(hosts) == 1 else ("", "", "")
+        if hostname.lower() not in ALLOWED_HOSTS or (
+            separator
+            and not (
+                port.isascii() and port.isdigit() and len(port) <= 5 and 1 <= int(port) <= 65535
+            )
+        ):
             return JSONResponse(
                 status_code=400,
                 content={"detail": "Invalid Host header."},
@@ -29,7 +28,7 @@ class LocalSecurityMiddleware(BaseHTTPMiddleware):
 
         expected_token = os.environ.get(TOKEN_ENVIRONMENT_VARIABLE)
 
-        if not expected_token:
+        if not expected_token or not expected_token.isascii():
             return JSONResponse(
                 status_code=503,
                 content={"detail": "Local security configuration unavailable."},
@@ -37,7 +36,7 @@ class LocalSecurityMiddleware(BaseHTTPMiddleware):
 
         supplied_token = request.headers.get(TOKEN_HEADER, "")
 
-        if not hmac.compare_digest(supplied_token, expected_token):
+        if not supplied_token.isascii() or not hmac.compare_digest(supplied_token, expected_token):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Authentication required."},

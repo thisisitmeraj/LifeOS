@@ -9,6 +9,26 @@ async function proxyRequest(
     request: Request,
     context: RouteContext,
 ): Promise<Response> {
+    const portNumber = Number(process.env.LIFEOS_FRONTEND_PORT ?? "3000");
+    if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+        return Response.json({ detail: "Invalid frontend port." }, { status: 503 });
+    }
+
+    const host = request.headers.get("host")?.toLowerCase();
+    const hosts = [`localhost:${portNumber}`, `127.0.0.1:${portNumber}`];
+    if (portNumber === 80) hosts.push("localhost", "127.0.0.1");
+    if (!host || !hosts.includes(host)) {
+        return Response.json({ detail: "Invalid Host header." }, { status: 400 });
+    }
+
+    const origin = request.headers.get("origin");
+    const write = !["GET", "HEAD"].includes(request.method);
+    const fetchSite = request.headers.get("sec-fetch-site");
+    if (((origin !== null || write) && origin !== new URL(`http://${host}`).origin)
+        || (fetchSite !== null && !["same-origin", "none"].includes(fetchSite))) {
+        return Response.json({ detail: "Invalid request origin." }, { status: 403 });
+    }
+
     const token = process.env.LIFEOS_LOCAL_API_TOKEN;
 
     if (!token) {

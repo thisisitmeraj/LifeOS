@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { checkBackendHealth } from "@/lib/health";
+import { checkBackendHealth } from "../lib/health";
 
 type Status = "checking" | "connected" | "unreachable";
 

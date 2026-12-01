@@ -1,9 +1,9 @@
+from collections.abc import Iterator
+
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import DATABASE_URL, ensure_data_directories
-
-ensure_data_directories()
 
 engine = create_engine(
     DATABASE_URL,
@@ -26,3 +26,9 @@ SessionLocal = sessionmaker(
     autocommit=False,
     expire_on_commit=False,
 )
+
+
+def get_db() -> Iterator[Session]:
+    ensure_data_directories()
+    with SessionLocal() as session:
+        yield session

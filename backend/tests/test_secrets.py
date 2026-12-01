@@ -56,6 +56,13 @@ def test_missing_token_is_generated_and_stored(fake_credential_manager):
     assert fake_credential_manager[(SERVICE_NAME, LOCAL_API_TOKEN_NAME)] == token
 
 
+@pytest.mark.parametrize("invalid", ["", "line\nbreak", " token", "non-ascii-\u2603"])
+def test_invalid_stored_token_fails_before_startup(fake_credential_manager, invalid):
+    fake_credential_manager[(SERVICE_NAME, LOCAL_API_TOKEN_NAME)] = invalid
+    with pytest.raises(SecretStorageError, match="credential is invalid"):
+        get_or_create_local_api_token()
+
+
 def test_credential_read_failure_fails_closed(monkeypatch):
     monkeypatch.setattr(
         secret_module,

@@ -57,7 +57,14 @@ def test_host_with_port_is_accepted():
 
 
 def test_invalid_host_is_rejected():
-    for host in ("example.com", "", "127.0.0.1@example.com"):
+    for host in (
+        "example.com",
+        "",
+        "127.0.0.1@example.com",
+        "localhost/path",
+        "localhost:",
+        "localhost:65536",
+    ):
         response = client.get(
             "/health",
             headers={
@@ -66,6 +73,14 @@ def test_invalid_host_is_rejected():
             },
         )
         assert response.status_code == 400
+
+
+def test_non_ascii_token_is_rejected():
+    response = client.get(
+        "/health",
+        headers=[(b"host", b"localhost"), (b"x-lifeos-token", bytes([255]))],
+    )
+    assert response.status_code == 401
 
 
 def test_localhost_host_is_accepted():
