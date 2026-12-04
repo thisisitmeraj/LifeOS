@@ -34,7 +34,7 @@ body { background: #f3f7f4; color: var(--ink); font-family: "Segoe UI", system-u
 .form-fields { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
 .field { display: grid; align-content: start; gap: .3rem; }
 .field span, .workspace dt { font-size: .9rem; font-weight: 600; }
-.field input, .field select { width: 100%; min-width: 0; border: 1px solid #9eafa6; background: white; padding: .5rem .65rem; min-height: 2.65rem; border-radius: .35rem; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; border: 1px solid #9eafa6; background: white; padding: .5rem .65rem; min-height: 2.65rem; border-radius: .35rem; }
 .check { display: flex; align-items: center; gap: .6rem; }
 .actions { flex-wrap: wrap; }
 .form-actions { margin-top: 1.5rem; }
@@ -49,3 +49,14 @@ body { background: #f3f7f4; color: var(--ink); font-family: "Segoe UI", system-u
 .error { background: #ffe9e4; }
 .error button { margin-left: 1rem; }
 @media (max-width: 48rem) { .columns { grid-template-columns: 1fr; } .workspace nav { margin: 1.1rem 0 1.6rem; } }
+.workspace nav a, .intake nav span { color: var(--green); padding: .7rem .9rem; font-weight: 600; }
+.workspace nav a { text-decoration: underline; text-underline-offset: .25em; }
+.intake nav span { border-bottom: 3px solid var(--green); }
+.intake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+.intake fieldset, .intake .panel { min-width: 0; overflow-wrap: anywhere; }
+.intake form { display: grid; gap: .7rem; margin-bottom: 1rem; }
+.intake form + form { border-top: 1px solid var(--line); padding-top: 1rem; }
+.intake button { justify-self: start; max-width: 100%; }
+.intake small { color: var(--muted); display: block; }
+.intake li, .source-detail, .source-detail .actions { margin: 1rem 0; }
+.intake .passage { white-space: pre-wrap; }

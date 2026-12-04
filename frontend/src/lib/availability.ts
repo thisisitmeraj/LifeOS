@@ -1,3 +1,6 @@
+import { requestApi } from "./api";
+export { requestApi } from "./api";
+
 export type Profile = {
   name: string;
   timezone: string;
@@ -42,28 +45,6 @@ export type SlotPreview = {
 };
 
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-export function requestApi<T>(path: string): Promise<T>;
-export function requestApi(path: string, method: string, data?: unknown): Promise<unknown>;
-export async function requestApi(path: string, method = "GET", data?: unknown): Promise<unknown> {
-  const response = await fetch(`/backend/api/v1/${path}`, {
-    method, cache: "no-store",
-    ...(data === undefined ? {} : {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    }),
-  });
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null);
-    const detail = problem?.error?.message ?? problem?.detail;
-    throw new Error(typeof detail === "string" ? detail : `Request failed (HTTP ${response.status}).`);
-  }
-  if (response.status === 204) {
-    if (method === "GET") throw new Error("The local service returned no data.");
-    return;
-  }
-  return response.json();
-}
 
 export function loadWorkspace() {
   return Promise.all([

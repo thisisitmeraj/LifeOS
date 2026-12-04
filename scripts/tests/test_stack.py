@@ -125,6 +125,24 @@ def test_authenticated_loopback_stack(stack):
     assert request(frontend + "/backend/health", headers={"Host": "invalid.example"})[0] == 400
 
 
+def test_paste_and_search_through_production_proxy(stack):
+    backend, frontend = stack
+    assert request(backend + "/api/v1/search?q=fixture")[0] == 401
+    assert request(frontend + "/intake")[0] == 200
+    api = frontend + "/backend/api/v1"
+    payload = {"title": "Synthetic notes", "text": "First paragraph\n\nCitability fixture"}
+    route = api + "/intake/text"
+    assert request(route, "POST", payload, {"Origin": "http://example.invalid"})[0] == 403
+    status, row = request(route, "POST", payload, {"Origin": frontend})
+    assert status == 201
+    assert request(route, "POST", payload, {"Origin": frontend}) == (200, row)
+    status, matches = request(api + "/search?q=citability")
+    assert status == 200
+    assert len(matches) == 1
+    assert matches[0]["source_item_id"] == row["id"]
+    assert matches[0]["locator"] == {"kind": "lines", "start": 3, "end": 3}
+
+
 def test_define_a_week_through_production_proxy(stack):
     _, frontend = stack
     base = frontend + "/backend/api/v1"

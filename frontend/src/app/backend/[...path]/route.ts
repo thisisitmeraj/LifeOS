@@ -5,6 +5,25 @@ type RouteContext = {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+async function intakeBody(request: Request) {
+    const limit = 10 * 1024 * 1024;
+    if (Number(request.headers.get("content-length")) > limit) return null;
+    const reader = request.body?.getReader();
+    if (!reader) return undefined;
+    const chunks: BlobPart[] = [];
+    let size = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) return new Blob(chunks);
+        size += value.byteLength;
+        if (size > limit) {
+            void reader.cancel().catch(() => {});
+            return null;
+        }
+        chunks.push(value.slice());
+    }
+}
+
 async function proxyRequest(
     request: Request,
     context: RouteContext,
@@ -70,10 +89,18 @@ async function proxyRequest(
     if (accept) headers.set("accept", accept);
 
     try {
-        const body =
-            request.method === "GET" || request.method === "HEAD"
-                ? undefined
+        let body;
+        if (write) {
+            body = path.join("/").startsWith("api/v1/intake/")
+                ? await intakeBody(request)
                 : await request.arrayBuffer();
+            if (body === null) {
+                return Response.json(
+                    { detail: "Intake requests must be at most 10 MiB." },
+                    { status: 413, headers: { "cache-control": "no-store" } },
+                );
+            }
+        }
 
         const upstream = await fetch(upstreamUrl, {
             method: request.method,

@@ -67,6 +67,50 @@ describe("/backend/[...path] proxy route", () => {
     expect(response.status).toBe(503);
   });
 
+  it("stops reading an oversized intake stream before forwarding it", async () => {
+    vi.stubEnv("LIFEOS_LOCAL_API_TOKEN", "test-token");
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const cancel = vi.fn();
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(10 * 1024 * 1024));
+        controller.enqueue(new Uint8Array(1));
+      },
+      pull(controller) { controller.close(); },
+      cancel,
+    }, { highWaterMark: 0 });
+    const request = localRequest("", {
+      method: "POST", body, duplex: "half",
+      headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+    } as RequestInit);
+    const response = await POST(request, {
+      params: Promise.resolve({ path: ["api", "v1", "intake", "files"] }),
+    });
+    expect(response.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("preserves multipart bytes and the browser boundary", async () => {
+    vi.stubEnv("LIFEOS_LOCAL_API_TOKEN", "test-token");
+    const upstream = vi.fn<typeof fetch>(async () => Response.json({ id: 1 }, { status: 201 }));
+    vi.stubGlobal("fetch", upstream);
+    const body = new FormData();
+    body.set("file", new Blob([new Uint8Array([0, 128, 255])]), "sample.txt");
+    const request = localRequest("", {
+      method: "POST", body, headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+    });
+    const original = await request.clone().arrayBuffer();
+    const result = await POST(request, {
+      params: Promise.resolve({ path: ["api", "v1", "intake", "files"] }),
+    });
+    expect(result.status).toBe(201);
+    const [, init] = upstream.mock.calls[0];
+    expect(new Headers(init?.headers).get("content-type")).toBe(request.headers.get("content-type"));
+    expect(await new Response(init?.body).arrayBuffer()).toEqual(original);
+  });
+
   it("fails closed with 503 when backend port is invalid", async () => {
     process.env.LIFEOS_LOCAL_API_TOKEN = "secret-proxy-token";
     process.env.LIFEOS_BACKEND_PORT = "70000";

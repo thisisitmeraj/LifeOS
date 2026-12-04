@@ -17,6 +17,17 @@ config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 target_metadata = Base.metadata
 
 
+def include_name(name, type_, parent_names):
+    # Alembic cannot model FTS5 virtual tables or their SQLite-managed shadow tables.
+    return type_ != "table" or name not in {
+        "document_chunk_fts",
+        "document_chunk_fts_config",
+        "document_chunk_fts_data",
+        "document_chunk_fts_docsize",
+        "document_chunk_fts_idx",
+    }
+
+
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
@@ -57,6 +68,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            include_name=include_name,
             render_as_batch=True,
             transactional_ddl=True,
         )

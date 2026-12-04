@@ -8,4 +8,5 @@ it("displays the four workspace sections and loading feedback before local recor
     expect(html).toContain(label);
   }
   expect(html).not.toContain("Add window");
+  expect(html).toContain('href="/intake"');
 });

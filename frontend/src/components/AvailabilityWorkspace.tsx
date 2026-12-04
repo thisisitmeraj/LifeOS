@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { BackendStatusCard } from "./BackendStatusCard";
+import Link from "next/link";
 import {
   type Area, type Exception, type Profile, type Rule, type Section, type SlotPreview, type Workspace,
   formPayload, loadWorkspace, requestApi, routes, weekdays,
@@ -153,7 +154,7 @@ export function AvailabilityWorkspace() {
     <nav aria-label="Workspace sections">{(Object.keys(titles) as Section[]).map(key =>
       <button key={key} type="button" disabled={pending} aria-current={key === section ? "page" : undefined} onClick={() => {
         setSection(key); setEditor(null); setNotice(""); if (workspace) setError("");
-      }}>{titles[key]}</button>)}</nav>
+      }}>{titles[key]}</button>)}<Link href="/intake">Intake</Link></nav>
     <div className="section-title"><h1>{titles[section]}</h1>
       {workspace && !editor && <button className="primary" type="button" onClick={() => open()} disabled={pending}>
         {section === "profile" ? (profile ? "Edit profile" : "Set up profile") : `Add ${singular[section]}`}

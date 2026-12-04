@@ -15,6 +15,9 @@ class LocalServer(uvicorn.Server):
 
 if __name__ == "__main__":
     config = uvicorn.Config(
-        "app.main:app", host="127.0.0.1", port=int(os.environ["LIFEOS_BACKEND_PORT"])
+        "app.main:app",
+        host="127.0.0.1",
+        port=int(os.environ["LIFEOS_BACKEND_PORT"]),
+        access_log=False,
     )
     LocalServer(config).run()

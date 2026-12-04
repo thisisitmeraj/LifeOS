@@ -16,4 +16,14 @@ M4a sequence is dependency-free text extraction with source locators, then the s
 
 The first M4a slice is `backend/app/services/text_extraction.py`. It extracts UTF-8 paragraphs with inclusive, one-based source line ranges, handles a BOM and CRLF, and rejects invalid encoding. It is a service primitive awaiting integration with intake. The three new tests failed before implementation and passed afterward. The backend suite finished with 51 passing tests and the six existing deprecation warnings. Ruff lint and formatting passed.
 
-Next action is to add and test the source/document/chunk migration on disposable SQLite, then connect text intake to the extractor and FTS5. The proposed Git checkpoint remains pending approval.
+## 2026-12-04
+
+The owner approved the seven-file checkpoint. It was pushed as `6c4048f`, and GitHub `main` was verified against local `main`.
+
+M4a now has the source, source item, document and chunk schema in revision `041204000001`. The authenticated API accepts pasted text, preserves original bytes under a content hash, audits status changes, deduplicates per source, exposes ordered locators and searches SQLite FTS5. Ignore hides results and reprocess restores them from the retained original. Source permission defaults to local processing. Search text is excluded from launcher access logs.
+
+The disposable migration checks passed for upgrades, downgrade, FTS synchronization, rollback and schema comparison. The backend suite passed 57 tests with six existing deprecation warnings. The six intake tests then passed with the added original-file integrity check. Their initial failures showed the missing routes, and the follow-up checks covered UTF-8 input, request limits, chunk bounds, audit rollback and tampering. Ruff lint and format passed for the backend and scripts.
+
+The Intake page supports paste, local search, source inspection and status changes. The upload control reflects backend capability. Twenty-five frontend tests, ESLint, TypeScript and the production build passed. The eight disposable script checks included pasted-text intake and search through the production proxy. A separate check verified that Next.js development access logging excludes search URLs. A disposable browser session verified paste, retrieval of a passage with an original line locator, exclusion after ignore and retrieval again after reprocessing.
+
+The project requires owner approval for the specified PyMuPDF, python-docx, openpyxl and python-multipart dependencies. Approval has been requested. When approved, perform a wheels-only compatibility check, then add the multipart endpoint, native extraction and disposable format/security fixtures. M4a remains in progress. The current implementation changes are uncommitted.
