@@ -147,9 +147,9 @@ export default function Intake() {
             <button className="primary">Save text</button>
           </form>
           <form method="post" onSubmit={event => add(event, true)}>
-            <label className="field">Upload a file<input name="file" type="file" required disabled={!upload} accept=".txt,.md,.pdf,.docx,.xlsx" /></label>
+            <label className="field">Upload a file<input name="file" type="file" required disabled={!upload} accept=".txt,.md,.docx,.xlsx" /></label>
             <small>{upload === null ? "Checking file upload availability…" : upload
-              ? "TXT, Markdown, PDF, DOCX or XLSX up to 8 MiB."
+              ? "TXT, Markdown, DOCX or XLSX up to 8 MiB."
               : "File uploads are unavailable. You can paste text above."}</small>
             <button disabled={!upload}>Import file</button>
           </form>

@@ -4,10 +4,13 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select, text
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.api.system import Database
 from app.db.models import DocumentChunk, SourceItem
 from app.services import intake
+from app.services.file_extraction import upload_mime
 
 router = APIRouter(prefix="/api/v1")
 RowId = Annotated[int, Path(gt=0, le=2**63 - 1)]
@@ -15,7 +18,7 @@ RowId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 @router.get("/intake/capabilities")
 def capabilities() -> dict[str, bool]:
-    return {"file_upload": False}
+    return {"file_upload": True}
 
 
 PASTE_BODY_LIMIT = 1024 * 1024
@@ -34,6 +37,44 @@ async def request_bytes(request: Request, limit: int) -> bytes:
             raise HTTPException(413, "The intake request exceeds the size limit.")
         data.extend(block)
     return bytes(data)
+
+
+@router.post("/intake/files", status_code=201)
+async def upload(request: Request, response: Response, db: Database) -> dict:
+    media = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if media != "multipart/form-data":
+        raise HTTPException(415, "Use multipart form data for files.")
+
+    async def bounded_stream():
+        total = 0
+        async for block in request.stream():
+            total += len(block)
+            if total > intake.MAX_ORIGINAL_BYTES + 64 * 1024:
+                raise HTTPException(413, "The upload exceeds the size limit.")
+            yield block
+
+    parser = MultiPartParser(request.headers, bounded_stream(), max_files=1, max_fields=0)
+    try:
+        form = await parser.parse()
+    except MultiPartException:
+        raise HTTPException(400, "Invalid multipart upload.") from None
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile) or not file.filename:
+            raise HTTPException(422, "Choose one file.")
+        title = file.filename
+        mime = upload_mime(title)
+        content = await file.read(intake.MAX_ORIGINAL_BYTES + 1)
+    finally:
+        await form.close()
+    if len(content) > intake.MAX_ORIGINAL_BYTES:
+        raise HTTPException(413, "The file exceeds 8 MiB.")
+    row, created = await run_in_threadpool(
+        intake.create_item, db, title, content, mime, "manual_upload"
+    )
+    if not created:
+        response.status_code = 200
+    return row
 
 
 @router.post("/intake/text", status_code=201)

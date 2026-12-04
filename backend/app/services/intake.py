@@ -2,6 +2,7 @@ import hashlib
 import json
 import re
 from datetime import UTC
+from itertools import islice
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.db.models import Document, DocumentChunk, Source, SourceItem
 from app.services.audit import write_audit_entry
+from app.services.file_extraction import DOCX, XLSX, extract_office
 from app.services.text_extraction import extract_text
 
 SOURCE_NAMES = {"pasted": "Pasted text", "manual_upload": "File uploads"}
@@ -103,11 +105,20 @@ def limit_chunks(parts: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
 
 
 def extract_parts(content: bytes, mime: str) -> tuple[list[tuple[str, dict]], int | None]:
-    if mime != "text/plain":
+    if mime in (DOCX, XLSX):
+        return extract_office(content, mime, MAX_CHUNKS)
+    if mime not in ("text/plain", "text/markdown"):
         raise HTTPException(415, "The source format is unavailable.")
     try:
         if b"\x00" in content:
             raise ValueError
+        if len(content) > 100_000:
+            # Bound line objects before splitlines and paragraph grouping allocate them.
+            breaks = re.finditer(
+                r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", content.decode("utf-8")
+            )
+            if next(islice(breaks, 100_000, None), None):
+                raise HTTPException(413, "The text exceeds the line limit.")
         parts = [
             (part.text, {"kind": "lines", "start": part.start_line, "end": part.end_line})
             for part in extract_text(content)

@@ -143,6 +143,26 @@ def test_paste_and_search_through_production_proxy(stack):
     assert matches[0]["locator"] == {"kind": "lines", "start": 3, "end": 3}
 
 
+def test_file_upload_through_production_proxy(stack):
+    _, frontend = stack
+    api = frontend + "/backend/api/v1"
+    body = (
+        b'--fixture\r\nContent-Disposition: form-data; name="file"; filename="notes.txt"\r\n'
+        b"Content-Type: text/plain\r\n\r\nUploaded passage\r\n--fixture--\r\n"
+    )
+    upload = Request(
+        api + "/intake/files",
+        body,
+        {"Origin": frontend, "Content-Type": "multipart/form-data; boundary=fixture"},
+    )
+    with urlopen(upload, timeout=4) as response:
+        assert response.status == 201
+        item = json.load(response)
+    _, matches = request(api + "/search?q=uploaded")
+    assert [match["source_item_id"] for match in matches] == [item["id"]]
+    assert matches[0]["locator"] == {"kind": "lines", "start": 1, "end": 1}
+
+
 def test_define_a_week_through_production_proxy(stack):
     _, frontend = stack
     base = frontend + "/backend/api/v1"
