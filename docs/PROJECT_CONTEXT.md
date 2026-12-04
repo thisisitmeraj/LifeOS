@@ -2,7 +2,7 @@
 
 > **Canonical location of this document: `docs/PROJECT_CONTEXT.md`.** There must be no copy at the repository root or anywhere else.
 
-> **Status:** Project specification revision 2. M0 and M1 are complete. M2 and M3 await owner acceptance. See Section 16 for milestone progress and `docs/DECISIONS.md` for verification results.
+> **Status:** Project specification revision 2. M0 through M3 are accepted. M4a is in progress. See Section 16 for milestone progress and `docs/DECISIONS.md` for verification results.
 
 > **Audience:** The owner (a beginner developer) and any AI coding assistant (e.g., Cursor) working on this repository.
 
@@ -537,6 +537,8 @@ LifeOS-Data/
 - `document`: source_item_id, extracted_text, extraction_method `native | ocr`), page_count, language, summary, `summary_method` `rule | external_ai`).
 
 - `document_chunk`: document_id, ordinal, text, locator. Indexed by FTS5.
+
+M4a provides the ingestion foundation for future retrieval-augmented generation (RAG). Store original-source references and ordered, format-specific locators with each chunk. Update chunks and their local FTS5 index in the same transaction on successful reprocessing. Future retrieval should resolve citations through the stored source and locator, respect current source permissions before any external call, and treat retrieved text as untrusted. FTS5 is the M4a search backend. Embeddings, hybrid retrieval and generation over retrieved content remain follow-on work, gated on a retrieval and citation evaluation and owner approval for any new dependencies or external processing.
 
 **Extraction & conflicts**
 
@@ -1260,11 +1262,11 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 | M1 | Database & audit core (`audit_log`, `setting` only) | MVP | DONE | Migration, rollback, integrity, 6 tests, Ruff and SQLite pragmas verified. |
 
-| M2 | Security baseline (keyring, token) | MVP | IN PROGRESS | Keyring, token hand-off, localhost security and frontend proxy implemented and runtime-tested. |
+| M2 | Security baseline (keyring, token) | MVP | DONE | Owner accepted the reported verification. |
 
-| M3 | Profile & availability | MVP | IN PROGRESS | Profile, areas, weekly rules, exceptions and free-time preview implemented. Owner acceptance pending. |
+| M3 | Profile & availability | MVP | DONE | Owner's conditional acceptance satisfied by the disposable browser workflow. |
 
-| M4a | Intake & document understanding (core) | MVP | NOT STARTED | |
+| M4a | Intake & document understanding (core) | MVP | IN PROGRESS | Begin with dependency-free text extraction and source locators. |
 
 | M4b | OCR | MVP (staged) | NOT STARTED | Non-blocking |
 

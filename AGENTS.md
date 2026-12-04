@@ -20,6 +20,8 @@
 
 - Do not introduce dependencies without justification and approval.
 
+- Keep ingestion and retrieval local by default. Use the source permissions and external AI approval rules in `docs/PROJECT_CONTEXT.md`.
+
 - Never commit secrets or personal data.
 
 - Never commit or push without owner approval.

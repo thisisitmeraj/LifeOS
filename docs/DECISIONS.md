@@ -112,11 +112,11 @@ the `audit_log` and `setting` schema.
 | Frontend tests | 2 passed |
 | Frontend lint and production build | PASS |
 
-M2 remains IN PROGRESS pending final acceptance review.
+M2 acceptance is recorded below.
 
 ## M3 checkpoint review (2026-12-01)
 
-M3 is implemented and awaits owner acceptance. The README includes a sample week for checking the UI. M4a is the next milestone after approval.
+M3 was implemented at this checkpoint. The README includes the sample week used for the acceptance check recorded below.
 
 | Check | Result |
 |---|---|
@@ -129,4 +129,8 @@ M3 is implemented and awaits owner acceptance. The README includes a sample week
 
 Weekly rules use local wall-clock times with an exclusive end. A date marked extra available opens the full day except for fixed commitments. An unavailable date has no free windows. Opposing exceptions on overlapping dates require an explicit edit. Availability changes and their audit entries commit together. Area, rule and exception removals are recoverable.
 
-Windows Credential Manager was selected on this laptop. Automated credential handoff and leakage checks use synthetic values. The server-side proxy validates the local Host, checks origin on writes and supplies the token to the loopback backend. A process running as the same Windows user can potentially inspect server process environments. M2 owner acceptance remains pending.
+Windows Credential Manager was selected on this laptop. Automated credential handoff and leakage checks use synthetic values. The server-side proxy validates the local Host, checks origin on writes and supplies the token to the loopback backend. A process running as the same Windows user can potentially inspect server process environments.
+
+## M2 and M3 acceptance (2026-12-03)
+
+The owner accepted M2 based on the recorded verification. The owner made M3 acceptance conditional on the remaining interactive browser check. That check passed with a disposable database and synthetic data. The Monday preview showed 09:00–10:00 and 11:00–12:00. An unavailable exception removed both windows, removing the exception restored both, and restoring the exception hid them again. A saved profile and area persisted across a page reload.
