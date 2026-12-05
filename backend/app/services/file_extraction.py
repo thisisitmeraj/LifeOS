@@ -9,10 +9,12 @@ from docx import Document
 from docx.table import Table, _Cell
 from fastapi import HTTPException
 from openpyxl import load_workbook
+from pypdf import PdfReader
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-MIMES = {".txt": "text/plain", ".md": "text/markdown", ".docx": DOCX, ".xlsx": XLSX}
+PDF = "application/pdf"
+MIMES = {".txt": "text/plain", ".md": "text/markdown", ".pdf": PDF, ".docx": DOCX, ".xlsx": XLSX}
 MAX_EXPANDED_BYTES = 32 * 1024 * 1024
 
 
@@ -131,3 +133,18 @@ def extract_office(content: bytes, mime: str, segment_limit: int):
     except Exception:
         # Office readers raise multiple undocumented exceptions on invalid package parts.
         raise HTTPException(422, "Invalid, unsupported or empty Office document.") from None
+
+
+def extract_pdf(content: bytes):
+    try:
+        reader = PdfReader(BytesIO(content), strict=True)
+        if reader.is_encrypted or len(reader.pages) > 1000:
+            raise ValueError
+        parts = []
+        for number, page in enumerate(reader.pages, 1):
+            text = page.extract_text()
+            if text and text.strip():
+                parts.append((text, {"kind": "page", "page": number}))
+        return (parts, len(reader.pages)) if parts else ([], len(reader.pages))
+    except Exception:
+        raise HTTPException(422, "Invalid or encrypted PDF.") from None

@@ -10,3 +10,5 @@
 | RAG foundation | In M4a scope | Preserve chunk provenance and reprocessing consistency. Evaluate enhanced retrieval after the local baseline. |
 
 The full roadmap, including staged and future milestones, is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+
+M4a browser verification remains pending: isolated production servers did not bind during this attempt. Reuse scripts/tests/test_stack.py harness and capture child stdout/stderr on startup failure. Short-basetemp workaround remains documented.

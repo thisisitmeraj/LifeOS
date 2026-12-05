@@ -4,11 +4,13 @@ from zipfile import ZipFile
 import pytest
 from docx import Document
 from openpyxl import Workbook
+from pypdf import PdfWriter
 
 from app import config
 from app.services import file_extraction
+from app.services.intake import extract_parts
 
-pytestmark = pytest.mark.parametrize("local_api", [True], indirect=True)
+API = pytest.mark.parametrize("local_api", [True], indirect=True)
 FILES = "/api/v1/intake/files"
 
 
@@ -29,6 +31,37 @@ def office_fixture(ext):
     return stream.getvalue()
 
 
+def pdf_fixture():
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=100)
+    stream = BytesIO()
+    writer.write(stream)
+    return stream.getvalue()
+
+
+def test_pdf_page_locator(monkeypatch):
+    class Page:
+        def extract_text(self):
+            return "Needle"
+
+    class Reader:
+        is_encrypted = False
+        pages = [Page()]
+
+    monkeypatch.setattr(file_extraction, "PdfReader", lambda *args, **kwargs: Reader())
+    assert extract_parts(b"pdf", file_extraction.PDF) == (
+        [("Needle", {"kind": "page", "page": 1})],
+        1,
+    )
+
+
+@API
+def test_textless_pdf_is_needs_ocr(local_api):
+    blank = local_api.post(FILES, files={"file": ("scan.pdf", pdf_fixture())}).json()
+    assert blank["status"] == "needs_ocr"
+
+
+@API
 @pytest.mark.parametrize(
     ("ext", "locator"),
     [
@@ -56,6 +89,7 @@ def test_upload_search_and_reprocess(local_api, ext, locator):
     )
 
 
+@API
 def test_invalid_uploads_are_atomic(local_api, monkeypatch):
     def send(name, data):
         return local_api.post(FILES, files={"file": (name, data)}).status_code

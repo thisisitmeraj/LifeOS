@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.db.models import Document, DocumentChunk, Source, SourceItem
 from app.services.audit import write_audit_entry
-from app.services.file_extraction import DOCX, XLSX, extract_office
+from app.services.file_extraction import DOCX, PDF, XLSX, extract_office, extract_pdf
 from app.services.text_extraction import extract_text
 
 SOURCE_NAMES = {"pasted": "Pasted text", "manual_upload": "File uploads"}
@@ -105,6 +105,8 @@ def limit_chunks(parts: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
 
 
 def extract_parts(content: bytes, mime: str) -> tuple[list[tuple[str, dict]], int | None]:
+    if mime == PDF:
+        return extract_pdf(content)
     if mime in (DOCX, XLSX):
         return extract_office(content, mime, MAX_CHUNKS)
     if mime not in ("text/plain", "text/markdown"):
