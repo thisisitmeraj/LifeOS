@@ -8,7 +8,9 @@ from starlette.exceptions import HTTPException
 from app.api.ai import router as ai_router
 from app.api.extraction import router as extraction_router
 from app.api.intake import router as intake_router
+from app.api.planning import router as planning_router
 from app.api.profile import router as profile_router
+from app.api.proposals import router as proposals_router
 from app.api.system import router as system_router
 from app.security import LocalSecurityMiddleware
 
@@ -18,6 +20,8 @@ app.include_router(profile_router)
 app.include_router(intake_router)
 app.include_router(extraction_router)
 app.include_router(ai_router)
+app.include_router(planning_router)
+app.include_router(proposals_router)
 
 
 def error_response(status: int, message: str) -> JSONResponse:

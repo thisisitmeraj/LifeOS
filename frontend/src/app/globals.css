@@ -60,6 +60,9 @@ body { background: #f3f7f4; color: var(--ink); font-family: "Segoe UI", system-u
 .intake small { color: var(--muted); display: block; }
 .intake li, .source-detail, .source-detail .actions { margin: 1rem 0; }
 .inbox .panel { margin-bottom: 1rem; }
+.planning form { display: grid; gap: .7rem; margin: 1rem 0; }
+.planning-groups { align-items: start; margin-bottom: 1rem; }
+.planning pre { max-width: 100%; overflow: auto; padding: .75rem; background: #f3f7f4; border-radius: .35rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox-record { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .inbox-record:last-child { border-bottom: 0; }
 .inbox-record h3 { font-size: 1.05rem; font-weight: 650; }

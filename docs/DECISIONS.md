@@ -156,3 +156,11 @@ Retry at most once. Retry only an explicit Gemini HTTP 503 or a malformed/schema
 Use explicit Python standard-library date patterns for ISO and month-name dates. Slash-form numeric dates, invalid dates, and lines with multiple distinct dates remain ambiguous and produce no due date. This passed the 21-case synthetic labelled set without adding a dependency; revisit only if evaluation proves a safe need. External structuring is optional and runs through the M5 gateway only when global external mode and source consent are both enabled. It uses the existing schema, redaction, budget and metadata-log boundaries; candidates require literal evidence from exactly one chunk, and dates are derived deterministically from that evidence. No live API call was made.
 
 Per-source consent is granted or revoked at `PUT /api/v1/settings/ai/sources/{source_id}/permission` and exposed in Intake with an explicit disclosure. The setting defaults false and changes are audited. This completes the M6 permission path without changing rules-only defaults.
+
+The owner accepted M6 on 2026-12-08 based on the recorded verification (113 backend tests, 28 frontend tests, production build and proxy integration, Ruff, and Alembic parity check). M7 is authorized; its acceptance path must create a task from a candidate only through an approved proposal with source links and before/after audit.
+
+## M7 planning and approvals implementation (2026-12-08)
+
+Use the existing SQLAlchemy/SQLite stack with an incremental M7 migration for goals, projects, tasks, source links and proposals. Direct owner CRUD is audited; API DELETE performs soft lifecycle transitions only (archive goal/project, cancel task). Candidate proposals copy allow-listed task fields, while source evidence and locators remain in task-source links and are shown separately for review. Candidate approval uses one SQLite transaction for task, source link, candidate/proposal state and before/after audit. Date-only task due dates normalize to midnight UTC; evidence-backed candidate dates become confirmed only when approved. No new dependencies or live AI calls.
+
+M7 verification passed on 2026-12-08: 125 backend tests, 29 frontend tests, ESLint, production build, four isolated production-stack tests, Ruff and M7 migration upgrade/downgrade/reapply/schema check. M7 awaits owner acceptance.

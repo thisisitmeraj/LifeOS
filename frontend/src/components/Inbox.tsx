@@ -8,7 +8,7 @@ import { BackendStatusCard } from "./BackendStatusCard";
 type Candidate = {
   id: number;
   type: string;
-  payload: { title: string; due_at: string | null; flags: string[] };
+  payload: { title: string; due_at: string | null; flags: string[]; extracted_by?: string };
   evidence_text: string;
   locator: Record<string, unknown>;
   confidence: number;
@@ -40,17 +40,20 @@ const locatorText = (locator: Record<string, unknown>) => Object.entries(locator
 export default function Inbox() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
+  const [proposedIds, setProposedIds] = useState<Set<number>>(new Set());
   const [pending, setPending] = useState("Loading candidates…");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
-    const [nextCandidates, nextConflicts] = await Promise.all([
+    const [nextCandidates, nextConflicts, proposals] = await Promise.all([
       requestApi<Candidate[]>("candidates?status=pending"),
       requestApi<Conflict[]>("conflicts?status=open"),
+      requestApi<Array<{ candidate_id: number | null }>>("proposals?status=pending"),
     ]);
     setCandidates(nextCandidates);
     setConflicts(nextConflicts);
+    setProposedIds(new Set(proposals.flatMap(p => p.candidate_id === null ? [] : [p.candidate_id])));
   }, []);
 
   useEffect(() => {
@@ -58,10 +61,12 @@ export default function Inbox() {
     Promise.all([
       requestApi<Candidate[]>("candidates?status=pending"),
       requestApi<Conflict[]>("conflicts?status=open"),
-    ]).then(([nextCandidates, nextConflicts]) => {
+      requestApi<Array<{ candidate_id: number | null }>>("proposals?status=pending"),
+    ]).then(([nextCandidates, nextConflicts, proposals]) => {
       if (current) {
         setCandidates(nextCandidates);
         setConflicts(nextConflicts);
+        setProposedIds(new Set(proposals.flatMap(p => p.candidate_id === null ? [] : [p.candidate_id])));
       }
     }).catch(err => {
       if (current) setError(err instanceof Error ? err.message : "The local request failed.");
@@ -80,6 +85,7 @@ export default function Inbox() {
       await action();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The local request failed.");
+      try { await refresh(); } catch { /* Reloading state is safe; never repeat the write automatically. */ }
     } finally {
       setPending("");
     }
@@ -89,6 +95,15 @@ export default function Inbox() {
     void run("Updating candidate…", async () => {
       await sendRequest(`candidates/${id}/reject`, "POST");
       setNotice("Candidate rejected.");
+      await refresh();
+    });
+  }
+
+  function propose(id: number) {
+    void run("Creating proposal…", async () => {
+      await sendRequest(`candidates/${id}/propose`, "POST", {});
+      setProposedIds(ids => new Set(ids).add(id));
+      setNotice("Task proposal created for owner review.");
       await refresh();
     });
   }
@@ -107,6 +122,7 @@ export default function Inbox() {
       <Link href="/">Weekly availability</Link>
       <Link href="/intake">Intake</Link>
       <span aria-current="page">Inbox</span>
+      <Link href="/planning">Planning & approvals</Link>
     </nav>
     <div className="section-title"><h1>Extraction inbox</h1></div>
     <p role="status">{pending || notice}</p>
@@ -120,7 +136,8 @@ export default function Inbox() {
         {candidate.payload.due_at && <p>Proposed date · {candidate.payload.due_at}</p>}
         {!!candidate.payload.flags.length && <p>Review flags · {candidate.payload.flags.join(", ")}</p>}
         <blockquote>{candidate.evidence_text}</blockquote>
-        <small>Rules-only extraction · confidence {Math.round(candidate.confidence * 100)}%</small>
+        <small>{candidate.payload.extracted_by === "rule" ? "Rules-only extraction" : candidate.payload.extracted_by ? "AI-assisted extraction" : "Extraction"} · confidence {Math.round(candidate.confidence * 100)}%</small>
+        {proposedIds.has(candidate.id) ? <p role="status">Proposal pending owner review.</p> : <button className="primary" disabled={Boolean(pending)} onClick={() => propose(candidate.id)}>Review as task proposal</button>}
         <button disabled={Boolean(pending)} onClick={() => reject(candidate.id)}>Reject candidate</button>
       </li>)}</ul>
     </section>

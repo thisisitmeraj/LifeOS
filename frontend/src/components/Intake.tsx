@@ -134,7 +134,7 @@ export default function Intake() {
 
   return <main className="workspace intake">
     <header className="appbar"><span className="brand">LifeOS</span><BackendStatusCard /></header>
-    <nav aria-label="Workspace sections"><Link href="/">Weekly availability</Link><span aria-current="page">Intake</span><Link href="/inbox">Inbox</Link></nav>
+    <nav aria-label="Workspace sections"><Link href="/">Weekly availability</Link><span aria-current="page">Intake</span><Link href="/inbox">Inbox</Link><Link href="/planning">Planning & approvals</Link></nav>
     <div className="section-title"><h1>Intake</h1></div>
     <p role="status">{pending || notice}</p>
     {error && <p role="alert" className="error">{error}</p>}
