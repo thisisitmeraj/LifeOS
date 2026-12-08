@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestApi, sendRequest } from "../lib/api";
 import { BackendStatusCard } from "./BackendStatusCard";
+import SourceAIConsent from "./SourceAIConsent";
 
 type Item = {
   id: number;
+  source_id: number;
+  allow_external_ai: boolean;
   title: string;
   status: string;
   source_type: string;
@@ -131,7 +134,7 @@ export default function Intake() {
 
   return <main className="workspace intake">
     <header className="appbar"><span className="brand">LifeOS</span><BackendStatusCard /></header>
-    <nav aria-label="Workspace sections"><Link href="/">Weekly availability</Link><span aria-current="page">Intake</span></nav>
+    <nav aria-label="Workspace sections"><Link href="/">Weekly availability</Link><span aria-current="page">Intake</span><Link href="/inbox">Inbox</Link></nav>
     <div className="section-title"><h1>Intake</h1></div>
     <p role="status">{pending || notice}</p>
     {error && <p role="alert" className="error">{error}</p>}
@@ -193,6 +196,15 @@ export default function Intake() {
         {selection.document?.page_count != null && <p>Pages · {selection.document.page_count}</p>}
         {selection.document?.summary && <p>{selection.document.summary}</p>}
         <ol>{selection.chunks.map(chunk => <li key={chunk.id}><Passage chunk={chunk} /></li>)}</ol>
+        <SourceAIConsent
+          key={selection.item.source_id}
+          sourceId={selection.item.source_id}
+          allowExternalAI={selection.item.allow_external_ai}
+          onSaved={allow_external_ai => setSelection(current => current && ({
+            ...current,
+            item: { ...current.item, allow_external_ai },
+          }))}
+        />
       </section>}
     </fieldset>
   </main>;

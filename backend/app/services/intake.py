@@ -11,7 +11,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app import config
-from app.db.models import Document, DocumentChunk, Source, SourceItem
+from app.db.models import Document, DocumentChunk, Setting, Source, SourceItem
 from app.services.audit import write_audit_entry
 from app.services.file_extraction import DOCX, PDF, XLSX, extract_office, extract_pdf
 from app.services.text_extraction import extract_text
@@ -28,6 +28,7 @@ def item_result(item: SourceItem, source: Source, document_id: int | None) -> di
         "title": item.title,
         "source_id": source.id,
         "source_type": source.type,
+        "allow_external_ai": source.allow_external_ai,
         "received_at": item.received_at.replace(tzinfo=UTC),
         "mime": item.mime,
         "status": item.status,
@@ -159,7 +160,83 @@ def write_document(
         DocumentChunk(document_id=document.id, ordinal=i, text=body, locator=locator)
         for i, (body, locator) in enumerate(limit_chunks(parts))
     )
+    db.flush()
+    from app.services.extraction import persist_candidate_drafts
+    from app.services.rule_extraction import extract_candidates
+
+    chunk_rows = list(
+        db.scalars(
+            select(DocumentChunk)
+            .where(DocumentChunk.document_id == document.id)
+            .order_by(DocumentChunk.ordinal)
+        )
+    )
+    chunks = [(chunk.text, chunk.locator) for chunk in chunk_rows]
+    drafts = extract_candidates(item.id, chunks)
+    persist_candidate_drafts(db, item.id, drafts)
     return document.id
+
+
+def add_ai_candidates(db: Session, item_id: int) -> None:
+    item, source, _ = get_item(db, item_id)
+    if item.status != "processed" or not source.allow_external_ai:
+        return
+    settings = {
+        row.key: row.value
+        for row in db.scalars(select(Setting))
+        if row.key in {"ai_mode", "ai_daily_call_budget", "ai_daily_cost_budget_usd"}
+    }
+    if settings.get("ai_mode") != "external_optional":
+        return
+    try:
+        call_budget = int(settings.get("ai_daily_call_budget", "0"))
+        cost_budget = float(settings.get("ai_daily_cost_budget_usd", "0"))
+    except ValueError:
+        return
+    if call_budget <= 0 or cost_budget <= 0:
+        return
+
+    document = db.scalar(select(Document).where(Document.source_item_id == item_id))
+    if document is None:
+        return
+    chunks = list(
+        db.execute(
+            select(DocumentChunk.text, DocumentChunk.locator)
+            .where(DocumentChunk.document_id == document.id)
+            .order_by(DocumentChunk.ordinal)
+        )
+    )
+    from app.ai.gemini import GeminiProvider
+    from app.services.ai_extraction import extract_ai_candidates
+    from app.services.extraction import persist_candidate_drafts
+    from app.services.rule_extraction import extract_candidates
+
+    chunk_data = [(text, locator) for text, locator in chunks]
+    ai_drafts = extract_ai_candidates(
+        db,
+        GeminiProvider(),
+        source_id=source.id,
+        chunks=chunk_data,
+        daily_call_budget=call_budget,
+        daily_cost_budget_usd=cost_budget,
+    )
+    if not ai_drafts:
+        return
+
+    drafts = extract_candidates(item_id, chunk_data)
+    known = {
+        (draft["evidence_text"].casefold(), draft["payload"].get("due_at")) for draft in drafts
+    }
+    added = False
+    for draft in ai_drafts:
+        key = (draft["evidence_text"].casefold(), draft["payload"].get("due_at"))
+        if key not in known:
+            drafts.append(draft)
+            known.add(key)
+            added = True
+    if added:
+        persist_candidate_drafts(db, item_id, drafts)
+        db.commit()
 
 
 def create_item(db: Session, title: str, content: bytes, mime: str, source_type: str):
@@ -202,6 +279,7 @@ def create_item(db: Session, title: str, content: bytes, mime: str, source_type:
     except OSError:
         raise HTTPException(503, "Could not store the source locally.") from None
     db.commit()
+    add_ai_candidates(db, item.id)
     return item_result(item, source, document_id), True
 
 
@@ -242,6 +320,8 @@ def change_item(db: Session, item_id: int, action: str) -> dict:
         document_id = write_document(db, item, *extract_parts(content, item.mime))
     audit_state(db, item, action, previous)
     db.commit()
+    if action == "reprocess":
+        add_ai_candidates(db, item_id)
     return item_result(item, source, document_id)
 
 

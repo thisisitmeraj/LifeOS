@@ -2,7 +2,7 @@
 
 > **Canonical location of this document: `docs/PROJECT_CONTEXT.md`.** There must be no copy at the repository root or anywhere else.
 
-> **Status:** Project specification revision 2. M0 through M3 are accepted. M4a is in progress. See Section 16 for milestone progress and `docs/DECISIONS.md` for verification results.
+> **Status:** Project specification revision 2. M0 through M4a are accepted. See Section 16 for milestone progress and `docs/DECISIONS.md` for verification results.
 
 > **Audience:** The owner (a beginner developer) and any AI coding assistant (e.g., Cursor) working on this repository.
 
@@ -214,7 +214,7 @@ LifeOS is a **single-user, local-first, personal agentic AI management system**.
 
 | OCR | **Tesseract via `pytesseract` (+ Pillow)** | Specified. **Staged feature (M4b), not a foundation blocker.** | |
 
-| Date parsing | *`python-dateutil` + explicit rules**; add `dateparser` only if rules prove insufficient (decide at M6) | Deterministic date handling before any AI. dateutil is smaller and lower-risk. | Justification: fewer dependencies, easier to test. |
+| Date parsing | **Python standard library ISO/month-name parsing + explicit rules** | Deterministic date handling before any AI; ambiguous slash dates and multiple distinct dates stay unset. | No additional dependency; revisit only if the labelled set shows a safe need. |
 
 | File uploads | *`python-multipart`** | Required by FastAPI for file/form uploads. | Added to the list (was omitted before). |
 
@@ -264,9 +264,9 @@ LifeOS is a **single-user, local-first, personal agentic AI management system**.
 
 | openpyxl | M4 | pure Python | Expected OK | |
 
-| python-dateutil | M6 | pure Python | Expected OK | |
+| python-dateutil | M6 (deferred) | pure Python | Not installed | Standard-library parser met the M6 labelled-set criteria without adding an unapproved dependency. Revisit if evaluation demonstrates a safe need. |
 
-| dateparser (optional) | M6 (if needed) | pure Python + `regex` wheel | Likely OK | Add only if required. |
+| dateparser (optional) | M6 (deferred) | pure Python + `regex` wheel | Not installed | Add only if explicitly approved and rules prove insufficient. |
 
 | APScheduler 3.x | M9 | pure Python | Expected OK on **≥3.11** | Older 3.10.x relied on `pkg_resources`, which a fresh 3.13 venv may lack. Verify with an import test. Avoid 4.x unless proven stable. |
 
@@ -1028,7 +1028,7 @@ Each milestone is small, has a "Definition of Done" (DoD), and must pass its tes
 
 | **M4c** | Watched folder (staged, non-blocking) | `inbox/` monitoring with enable/disable, same pipeline as upload, safe handling of partially-written files | Dropped file is processed once. Disabling stops monitoring. |
 
-| **M5** | AI gateway | `AIProvider` interface, `RulesOnlyProvider`, optional `ExternalProvider`, routing/permissions, key in keyring (write-only endpoint), JSON validation, retry, call log, budget cap, **mockable provider**. **No Ollama/local LLM.** | Everything works with `rules_only`. Fake-provider tests pass. Disallowed-source test proves no external call is made. Key never appears in logs/DB/responses. |
+| **M5** | AI gateway | `AIProvider` interface, `RulesOnlyProvider`, optional Gemini provider, routing/permissions, key in Credential Manager (write-only endpoint), JSON validation, retry, metadata call log, atomic cost budget, **mockable provider**. **No Ollama/local LLM.** | Everything works with `rules_only`. Fake-provider tests pass. Disallowed-source test proves no external call is made. Key never appears in logs/DB/responses. |
 
 | **M6** | Extraction & conflicts | Rule + date extraction, optional AI structuring, evidence validation, candidates, conflict detection, Inbox UI | On the labelled test set (Section 13), no invented deadlines. Ambiguous dates flagged. Conflicts never auto-resolved. Passes in `rules_only` mode. |
 
@@ -1266,15 +1266,15 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 | M3 | Profile & availability | MVP | DONE | Owner's conditional acceptance satisfied by the disposable browser workflow. |
 
-| M4a | Intake & document understanding (core) | MVP | IN PROGRESS | Begin with dependency-free text extraction and source locators. |
+| M4a | Intake & document understanding (core) | MVP | DONE | Owner acceptance recorded 2026-12-06. Automated and browser checks cover PDF, DOCX, XLSX, TXT/MD, citations, search, deduplication and needs_ocr. |
 
 | M4b | OCR | MVP (staged) | NOT STARTED | Non-blocking |
 
 | M4c | Watched folder | MVP (staged) | NOT STARTED | Non-blocking |
 
-| M5 | AI gateway (rules-only default, optional external) | MVP | NOT STARTED | |
+| M5 | AI gateway (rules-only default, optional external) | MVP | DONE | Owner accepted 2026-12-08 based on recorded verification. Rules-only remains default; live-provider use and billing tier are not verified by automated tests. |
 
-| M6 | Extraction & conflicts | MVP | NOT STARTED | |
+| M6 | Extraction & conflicts | MVP | IN PROGRESS | DoD and final verification passed 2026-12-08; ready for owner acceptance. Do not mark DONE or start M7 until accepted. |
 
 | M7 | Tasks, goals, approvals | MVP | NOT STARTED | |
 
@@ -1312,11 +1312,15 @@ These rules are mandatory. If a request would break a rule, **stop and ask the o
 
 | Token hand-off method (environment variable via `start.ps1`) | M2 | RESOLVED: tested successfully |
 
-| Whether to use an external AI provider at all, and which one (and its current free tier/terms) | M5 | OPEN (optional) |
+| Whether to use an external AI provider at all, and which one (and its current free tier/terms) | M5 | Gemini selected by owner; external mode remains opt-in. See DECISIONS.md. |
 
-| External AI client: plain `httpx` vs vendor SDK | M5 | OPEN |
+| External AI client: plain `httpx` vs vendor SDK | M5 | Plain `httpx`; existing dependency, no SDK added. |
 
-| `python-dateutil` sufficient, or add `dateparser` | M6 | OPEN |
+M5 verification checkpoint (2026-12-08): 82 backend tests, 9 startup/production integration tests, Alembic upgrade to `041206000001` plus schema check, and full Ruff lint/format passed. Gemini responses are requested using the supplied Pydantic schema and validated locally; malformed/schema-invalid responses are retried once only when actual usage is known. An explicit HTTP 503 may be retried once, with a separate atomic reservation and metadata log. Timeouts and other uncertain outcomes are never retried. Official Gemini 2.5 Flash Standard paid-tier pricing is configured at $0.30/M input and $2.50/M output tokens (thinking included). Owner accepted M5 on 2026-12-08 based on this evidence. External processing remains disabled by default; live-provider behavior and the account billing tier were not verified. The Windows managed Temp rename issue remains unresolved; use the documented short `--basetemp` workaround.
+
+M6 verification checkpoint (2026-12-08): deterministic rules and optional Gemini structuring produce candidates only after schema and literal-evidence checks; date values come from source evidence, and ambiguous/multiple dates are not guessed. Source locators survive into candidate and conflict views. Same-task different-date conflicts and duplicate suspects stay open until a user records a decision. Per-source external-AI consent is manageable through `PUT /api/v1/settings/ai/sources/{source_id}/permission` and the Intake control; it defaults off and is audited. Final verification passed: 113 backend tests (six existing deprecation warnings), 28 frontend tests, ESLint, production build/TypeScript, production stack integration (4 tests), backend Ruff lint/format, and prior disposable Alembic migration/schema parity with no drift. No live provider calls or dependencies were added. M6 is ready for owner acceptance; retain IN PROGRESS until accepted.
+
+| Date parser dependency or standard library rules | M6 | RESOLVED: use standard-library ISO/month-name patterns; no dependency added. Revisit only if evaluation demonstrates a safe need. |
 
 | Default scheduling parameters (buffer, daily max hours, "substantial change" threshold) | M8 | OPEN |
 

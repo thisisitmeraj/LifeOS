@@ -134,3 +134,25 @@ Windows Credential Manager was selected on this laptop. Automated credential han
 ## M2 and M3 acceptance (2026-12-03)
 
 The owner accepted M2 based on the recorded verification. The owner made M3 acceptance conditional on the remaining interactive browser check. That check passed with a disposable database and synthetic data. The Monday preview showed 09:00–10:00 and 11:00–12:00. An unavailable exception removed both windows, removing the exception restored both, and restoring the exception hid them again. A saved profile and area persisted across a page reload.
+
+## M5 Gemini provider decision (2026-12-06)
+
+The owner selected Google Gemini as the first external provider. The implementation uses the existing `httpx` dependency with the Gemini Developer REST `generateContent` API and JSON response mode. No SDK or dependency was added. Keys are retrieved at call time from Windows Credential Manager. Automated tests mock HTTP and make no live or billable API calls.
+
+Google's current Gemini terms distinguish unpaid from paid service. Unpaid inputs and outputs may be used to improve Google products and may be reviewed by humans, and Google says not to submit sensitive, confidential or personal information to unpaid services. Paid-service prompts and responses are not used for product improvement, but may be retained briefly for policy enforcement. Current pricing is model- and tier-specific and changes over time, so calls remain disabled by default and budget enforcement must fail closed. Sources require explicit per-source consent in addition to global external mode. References: https://ai.google.dev/gemini-api/terms, https://ai.google.dev/gemini-api/docs/pricing, https://ai.google.dev/api/generate-content, https://ai.google.dev/gemini-api/docs/structured-output.
+
+### Gemini 2.5 Flash budget rate verification (2026-12-06)
+
+Checked Google's official [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing): Standard paid tier lists $0.30 per million text input tokens and $2.50 per million output tokens, including thinking tokens. `backend/app/ai/gateway.py` stores these as integer tenths of a micro-USD per token: `(3, 25)`. The gateway caps `maxOutputTokens` and includes it in the pre-call reservation. Optional grounding/caching services are not enabled. These are paid Standard assumptions; they do not verify the owner's account tier or actual billing. Keep external mode disabled unless the owner explicitly enables it with appropriate paid-tier terms. No live or billable API request was made.
+
+## M5 structured responses and retry policy (2026-12-08)
+
+External calls require an application-supplied approved Pydantic model. The Gemini request carries its JSON schema through `generationConfig.responseJsonSchema`, and LifeOS validates the returned JSON against that same model before returning it. Google documents this REST field and reports thought tokens separately in `usageMetadata`; actual output accounting adds `thoughtsTokenCount` to candidate tokens. References: [GenerateContent API](https://ai.google.dev/api/generate-content), [structured outputs](https://ai.google.dev/gemini-api/docs/structured-output).
+
+Retry at most once. Retry only an explicit Gemini HTTP 503 or a malformed/schema-invalid response with actual usage metadata. Each attempt gets a fresh atomic maximum-cost reservation and a metadata-only log row. Timeouts, transport errors, missing usage and other ambiguous outcomes retain the full reservation and are not retried. Google recommends bounded exponential backoff for transient errors; the single retry uses a fixed one-second delay. No retry makes an uncertain billable request a second time. No live provider call was made. See the [Gemini troubleshooting retry guidance](https://ai.google.dev/gemini-api/docs/troubleshooting).
+
+## M6 extraction decisions (2026-12-08)
+
+Use explicit Python standard-library date patterns for ISO and month-name dates. Slash-form numeric dates, invalid dates, and lines with multiple distinct dates remain ambiguous and produce no due date. This passed the 21-case synthetic labelled set without adding a dependency; revisit only if evaluation proves a safe need. External structuring is optional and runs through the M5 gateway only when global external mode and source consent are both enabled. It uses the existing schema, redaction, budget and metadata-log boundaries; candidates require literal evidence from exactly one chunk, and dates are derived deterministically from that evidence. No live API call was made.
+
+Per-source consent is granted or revoked at `PUT /api/v1/settings/ai/sources/{source_id}/permission` and exposed in Intake with an explicit disclosure. The setting defaults false and changes are audited. This completes the M6 permission path without changing rules-only defaults.

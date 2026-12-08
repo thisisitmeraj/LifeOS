@@ -32,6 +32,32 @@ def credential_storage_available() -> bool:
     return True
 
 
+def get_secret(name: str) -> str | None:
+    _ensure_windows_credential_manager()
+    try:
+        return keyring.get_password(SERVICE_NAME, name)
+    except Exception:
+        raise SecretStorageError("Could not access Windows Credential Manager.") from None
+
+
+def set_secret(name: str, value: str) -> None:
+    _ensure_windows_credential_manager()
+    try:
+        keyring.set_password(SERVICE_NAME, name, value)
+    except Exception:
+        raise SecretStorageError("Could not store the credential securely.") from None
+
+
+def delete_secret(name: str) -> None:
+    _ensure_windows_credential_manager()
+    try:
+        keyring.delete_password(SERVICE_NAME, name)
+    except keyring.errors.PasswordDeleteError:
+        pass
+    except Exception:
+        raise SecretStorageError("Could not remove the credential securely.") from None
+
+
 def get_or_create_local_api_token() -> str:
     """Retrieve the local API token or securely create it once."""
     _ensure_windows_credential_manager()

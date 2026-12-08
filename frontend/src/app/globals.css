@@ -59,4 +59,11 @@ body { background: #f3f7f4; color: var(--ink); font-family: "Segoe UI", system-u
 .intake button { justify-self: start; max-width: 100%; }
 .intake small { color: var(--muted); display: block; }
 .intake li, .source-detail, .source-detail .actions { margin: 1rem 0; }
+.inbox .panel { margin-bottom: 1rem; }
+.inbox-record { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.inbox-record:last-child { border-bottom: 0; }
+.inbox-record h3 { font-size: 1.05rem; font-weight: 650; }
+.inbox-record p { margin: .45rem 0; }
+.inbox-record blockquote { margin: .75rem 0; padding-left: 1rem; border-left: 3px solid var(--line); white-space: pre-wrap; }
+.inbox-record form { margin-top: .8rem; }
 .intake .passage { white-space: pre-wrap; }

@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from app.api.ai import router as ai_router
+from app.api.extraction import router as extraction_router
 from app.api.intake import router as intake_router
 from app.api.profile import router as profile_router
 from app.api.system import router as system_router
@@ -14,6 +16,8 @@ app = FastAPI(title="LifeOS")
 app.include_router(system_router)
 app.include_router(profile_router)
 app.include_router(intake_router)
+app.include_router(extraction_router)
+app.include_router(ai_router)
 
 
 def error_response(status: int, message: str) -> JSONResponse:

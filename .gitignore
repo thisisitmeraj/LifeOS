@@ -28,6 +28,10 @@ frontend/coverage/
 *.db-wal
 *.db-shm
 LifeOS-Data/
+/test-temp-*/
+/browser-image-only.pdf
+/browser-searchable*
+/pdf-fixture.tmp
 
 # OS / editor
 Thumbs.db
